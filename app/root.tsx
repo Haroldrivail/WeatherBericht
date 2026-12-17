@@ -1,62 +1,54 @@
 import {
   isRouteErrorResponse,
+  Link,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
-} from "react-router";
-import { Layout as AppLayout } from "./Layouts/Layout";
-
-import type { Route } from "./+types/root";
-import "./app.css";
-import { useEffect } from "react";
-import { initializeTheme } from "./utils/themeUtils";
+} from 'react-router';
+import type { Route } from './+types/root';
+import { Layout as AppLayout } from './Layouts/Layout';
+import './app.css';
 
 export const links: Route.LinksFunction = () => [
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
+  { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
   {
-    rel: "preconnect",
-    href: "https://fonts.gstatic.com",
-    crossOrigin: "anonymous",
+    rel: 'preconnect',
+    href: 'https://fonts.gstatic.com',
+    crossOrigin: 'anonymous',
   },
   {
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
+    rel: 'stylesheet',
+    href: 'https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap',
   },
 ];
 
-// Theme script to prevent flash during page load
-const themeScript = `
-  (function() {
-    function getThemePreference() {
-      const savedTheme = localStorage.getItem('theme');
-      if (savedTheme === 'dark' || savedTheme === 'light') {
-        return savedTheme;
-      }
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-
-    const theme = getThemePreference();
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-  })()
-`;
+const colorSchemeScript = `(function(){try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.querySelector('meta[name="color-scheme"]')?.setAttribute("content",s);}}catch(e){}})();`;
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  // Initialize theme on page load
-  useEffect(() => {
-    initializeTheme();
-  }, []);
-
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: colorSchemeScript }} />
+        <meta
+          name="theme-color"
+          media="(prefers-color-scheme: light)"
+          content="#F2F7FB"
+        />
+        <meta
+          name="theme-color"
+          media="(prefers-color-scheme: dark)"
+          content="#0B131E"
+        />
         <Meta />
         <Links />
-        {/* Inline script to prevent theme flash */}
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
         {children}
@@ -76,27 +68,36 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
+  let message = 'Weather Station Unavailable';
+  let details = 'An unexpected application error occurred.';
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
+    message = error.status === 404 ? '404 — Page Not Found' : `Error ${error.status}`;
     details =
       error.status === 404
-        ? "The requested page could not be found."
+        ? 'The requested WeatherBericht page could not be found.'
         : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
+  } else if (import.meta.env.DEV && error instanceof Error) {
     details = error.message;
     stack = error.stack;
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
+    <main className="max-w-xl mx-auto px-4 py-16 text-center">
+      <p className="text-xs font-mono uppercase tracking-wider text-[var(--accent)] mb-2">
+        WeatherBericht
+      </p>
+      <h1 className="text-3xl font-bold text-[var(--ink)]">{message}</h1>
+      <p className="mt-3 text-sm sm:text-base text-[var(--ink-muted)]">{details}</p>
+      <Link
+        to="/"
+        className="mt-6 inline-flex items-center px-5 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-semibold hover:bg-[var(--accent-hover)] transition-colors"
+      >
+        Return to Dashboard
+      </Link>
       {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
+        <pre className="mt-6 w-full p-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-left text-xs overflow-x-auto">
           <code>{stack}</code>
         </pre>
       )}

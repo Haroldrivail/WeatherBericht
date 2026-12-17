@@ -1,61 +1,76 @@
-// Theme utility functions
+const STORAGE_KEY = 'color-scheme';
 
-/**
- * Determine if we are running on client side
- */
-export const isClient = typeof window !== 'undefined';
+function getSystemScheme(): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
-/**
- * Check if the user prefers dark mode
- * @returns boolean - true if user prefers dark mode
- */
-export const getInitialTheme = (): boolean => {
-  if (!isClient) return false;
-  
-  // Check for saved theme preference in localStorage
-  const savedTheme = localStorage.getItem('theme');
-  if (savedTheme === 'dark') return true;
-  if (savedTheme === 'light') return false;
-  
-  // If no saved preference, use system preference
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-};
-
-/**
- * Set theme based on dark mode preference
- * @param isDark boolean - whether to set dark mode
- */
-export const setTheme = (isDark: boolean): void => {
-  if (!isClient) return;
-  
-  // Update document class
-  if (isDark) {
-    document.documentElement.classList.add('dark');
-    localStorage.setItem('theme', 'dark');
-  } else {
-    document.documentElement.classList.remove('dark');
-    localStorage.setItem('theme', 'light');
+export function getStoredColorScheme(): 'light' | 'dark' | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const val = window.localStorage.getItem(STORAGE_KEY);
+    return val === 'light' || val === 'dark' ? val : null;
+  } catch {
+    return null;
   }
-};
+}
 
-/**
- * Initialize theme based on saved preference or system setting
- */
-export const initializeTheme = (): void => {
-  if (!isClient) return;
-  
-  const isDark = getInitialTheme();
-  setTheme(isDark);
-};
+export function getResolvedColorScheme(): 'light' | 'dark' {
+  if (typeof document === 'undefined') return 'light';
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  const content = meta?.content;
+  if (content === 'dark' || content === 'light') {
+    return content;
+  }
+  return getStoredColorScheme() ?? getSystemScheme();
+}
 
-/**
- * Toggle current theme
- * @returns boolean - the new theme state (true for dark, false for light)
- */
-export const toggleTheme = (): boolean => {
-  if (!isClient) return false;
-  
-  const isDark = document.documentElement.classList.contains('dark');
-  setTheme(!isDark);
-  return !isDark;
-};
+export function applyColorSchemeContent(content: 'light dark' | 'light' | 'dark'): void {
+  if (typeof document === 'undefined') return;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  if (meta) {
+    meta.content = content;
+  }
+}
+
+export function toggleColorScheme(): 'light' | 'dark' {
+  const current = getResolvedColorScheme();
+  const target: 'light' | 'dark' = current === 'dark' ? 'light' : 'dark';
+  const system = getSystemScheme();
+
+  try {
+    if (target !== system) {
+      window.localStorage.setItem(STORAGE_KEY, target);
+      applyColorSchemeContent(target);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY);
+      applyColorSchemeContent('light dark');
+    }
+  } catch {
+    applyColorSchemeContent(target);
+  }
+
+  return target;
+}
+
+export function subscribeColorScheme(callback: () => void): () => void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => {};
+  }
+
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  const observer = new MutationObserver(callback);
+  if (meta) {
+    observer.observe(meta, { attributes: true, attributeFilter: ['content'] });
+  }
+
+  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  mediaQuery.addEventListener('change', callback);
+  window.addEventListener('storage', callback);
+
+  return () => {
+    observer.disconnect();
+    mediaQuery.removeEventListener('change', callback);
+    window.removeEventListener('storage', callback);
+  };
+}

@@ -1,10 +1,13 @@
-import type { Route } from "./+types/home";
-import { WeatherDashboard } from "../components/WeatherDashboard";
+import type { Route } from './+types/home';
+import { WeatherDashboard } from '../views/WeatherDashboard';
 
-export function meta({}: Route.MetaArgs) {
+export function meta(_args: Route.MetaArgs) {
   return [
-    { title: "Weather Dashboard | WeatherBericht" },
-    { name: "description", content: "Get current weather and forecast information for any location" },
+    { title: 'Weather Dashboard | WeatherBericht' },
+    {
+      name: 'description',
+      content: 'Live weather conditions, 12-hour outlook, and 7-day forecast for any city.',
+    },
   ];
 }
 

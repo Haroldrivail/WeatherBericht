@@ -1,331 +1,375 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { Info, SlidersHorizontal } from 'lucide-react';
+import { CurrentWeather } from '../components/CurrentWeather';
+import { Forecast } from '../components/Forecast';
+import { WeatherSearch } from '../components/WeatherSearch';
 import {
-  weatherApi,
-  type WeatherData,
-  type ForecastData,
-} from "../services/weatherApi";
-import { CurrentWeather } from "../components/CurrentWeather";
-import { Forecast } from "../components/Forecast";
-import { WeatherSearch } from "../components/WeatherSearch";
-import { addToRecentSearches } from "../utils/localStorageService";
-import { convertTemperature } from "../utils/weatherUtils";
+  fetchIpLocation,
+  fetchWeatherByCity,
+  fetchWeatherByCoords,
+  type GeoLocation,
+  type WeatherBundle,
+} from '../services/weatherApi';
+import { createFallbackWeatherBundle } from '../utils/fallbackWeather';
+import { addToRecentSearches, loadRecentSearches } from '../utils/localStorageService';
+import { WORST_CASE_PRESETS } from '../utils/worstCaseFixture';
 
-/**
- * Main Weather Dashboard view component that manages state and data flow
- */
-export function WeatherDashboard() {
-  const [city, setCity] = useState<string>("");
-  const [currentWeather, setCurrentWeather] = useState<WeatherData | null>(
-    null
+function WeatherSkeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-6 animate-pulse">
+      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 space-y-6">
+        <div className="flex justify-between gap-4 border-b border-[var(--border)] pb-5">
+          <div className="space-y-2">
+            <div className="h-5 w-32 rounded bg-[var(--surface-subtle)]" />
+            <div className="h-8 w-52 rounded bg-[var(--surface-subtle)]" />
+            <div className="h-4 w-36 rounded bg-[var(--surface-subtle)]" />
+          </div>
+          <div className="h-4 w-36 rounded bg-[var(--surface-subtle)]" />
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="w-20 h-20 rounded-lg bg-[var(--surface-subtle)]" />
+          <div className="space-y-2">
+            <div className="h-10 w-36 rounded bg-[var(--surface-subtle)]" />
+            <div className="h-5 w-28 rounded bg-[var(--surface-subtle)]" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[var(--border)]">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="h-24 rounded-lg bg-[var(--surface-subtle)]" />
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 space-y-3">
+        <div className="h-6 w-36 rounded bg-[var(--surface-subtle)] mb-4" />
+        {Array.from({ length: 5 }, (_, i) => (
+          <div key={i} className="h-11 rounded bg-[var(--surface-subtle)]" />
+        ))}
+      </div>
+    </div>
   );
-  const [forecast, setForecast] = useState<ForecastData | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [usingGeolocation, setUsingGeolocation] = useState<boolean>(false);
-  const [unit, setUnit] = useState<"metric" | "imperial">("metric");
-  const [isClient, setIsClient] = useState<boolean>(false);
+}
 
-  // Set isClient to true when component mounts on the client
-  useEffect(() => {
-    setIsClient(true);
+const DEFAULT_CITY = import.meta.env.VITE_DEFAULT_CITY || 'Berlin';
+
+export function WeatherDashboard() {
+  const [searchParams] = useSearchParams();
+  const useWorstCase = import.meta.env.DEV && searchParams.get('data') === 'worst';
+
+  const [city, setCity] = useState<string>('');
+  const [bundle, setBundle] = useState<WeatherBundle | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [usingGeolocation, setUsingGeolocation] = useState<boolean>(false);
+  const [unit, setUnit] = useState<'metric' | 'imperial'>('metric');
+  const [recentVersion, setRecentVersion] = useState<number>(0);
+  const [worstIndex, setWorstIndex] = useState<number>(0);
+
+  const abortRef = useRef<AbortController | null>(null);
+
+  const nextSignal = useCallback(() => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    return controller.signal;
   }, []);
 
-  // Function to fetch weather data by city name
-  const fetchWeatherData = async (cityName: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const weatherData = await weatherApi.getCurrentWeather(cityName, unit);
-      const forecastData = await weatherApi.getForecast(cityName, unit);
-
-      setCurrentWeather(weatherData);
-      setForecast(forecastData);
-      setUsingGeolocation(false);
-
-      // Only add to recent searches on the client side
-      if (isClient) {
-        addToRecentSearches(cityName);
+  const loadByCity = useCallback(
+    async (cityName: string, recordRecent = true) => {
+      const trimmed = cityName.trim();
+      if (!trimmed) {
+        setValidationError('Enter a city name to look up weather.');
+        return;
       }
-    } catch (err) {
-      setError("Failed to fetch weather data. Please try again.");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  // Function to get weather based on user's geolocation
-  const getWeatherByGeolocation = () => {
-    // Exit early during server-side rendering
-    if (!isClient) {
-      setLoading(false);
-      return;
-    }
+      setValidationError(null);
+      setError(null);
+      setLoading(true);
+      const signal = nextSignal();
 
-    setLoading(true);
+      try {
+        const result = await fetchWeatherByCity(trimmed, { signal });
+        setBundle(result);
+        setCity(result.location.name);
+        setUsingGeolocation(false);
+        if (recordRecent) {
+          addToRecentSearches(result.location.name);
+          setRecentVersion((v) => v + 1);
+        }
+      } catch (err) {
+        if ((err as Error)?.name !== 'AbortError') {
+          setError((err as Error)?.message || 'Unable to load weather for that location.');
+        }
+      } finally {
+        if (!signal.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [nextSignal]
+  );
+
+  const handleSelectLocation = useCallback(
+    async (location: GeoLocation) => {
+      setValidationError(null);
+      setError(null);
+      setLoading(true);
+      const signal = nextSignal();
+
+      try {
+        const result = await fetchWeatherByCoords(location.latitude, location.longitude, {
+          locationOverride: {
+            name: location.name,
+            admin1: location.admin1,
+            country: location.country,
+          },
+          signal,
+        });
+        setBundle(result);
+        setCity(result.location.name);
+        setUsingGeolocation(false);
+        addToRecentSearches(result.location.name);
+        setRecentVersion((v) => v + 1);
+      } catch (err) {
+        if ((err as Error)?.name !== 'AbortError') {
+          setError((err as Error)?.message || 'Unable to load weather for that city.');
+        }
+      } finally {
+        if (!signal.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [nextSignal]
+  );
+
+  const handleGeolocation = useCallback(async () => {
+    setValidationError(null);
     setError(null);
+    setLoading(true);
+    const signal = nextSignal();
 
-    if (!navigator.geolocation) {
-      setError("Geolocation is not supported by your browser");
-      setLoading(false);
+    const loadCoords = async (
+      lat: number,
+      lon: number,
+      label?: { name: string; country: string }
+    ) => {
+      const result = await fetchWeatherByCoords(lat, lon, {
+        locationOverride: label,
+        signal,
+      });
+      setBundle(result);
+      setCity(result.location.name);
+      setUsingGeolocation(true);
+      addToRecentSearches(result.location.name);
+      setRecentVersion((v) => v + 1);
+    };
+
+    const fallbackToIpOrMessage = async (fallbackMsg: string) => {
+      try {
+        const ipLoc = await fetchIpLocation({ signal });
+        if (ipLoc) {
+          await loadCoords(
+            ipLoc.latitude,
+            ipLoc.longitude,
+            ipLoc.city ? { name: ipLoc.city, country: ipLoc.country || '' } : undefined
+          );
+          if (!signal.aborted) setLoading(false);
+          return;
+        }
+      } catch {
+        // Fall through to error message.
+      }
+      if (!signal.aborted) {
+        setError(fallbackMsg);
+        setLoading(false);
+      }
+    };
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      await fallbackToIpOrMessage(
+        'Browser geolocation is unavailable. Search for a city by name instead.'
+      );
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
-      async (position) => {
+      async (pos) => {
         try {
-          const { latitude, longitude } = position.coords;
-          const weatherData = await weatherApi.getCurrentWeatherByCoords(
-            latitude,
-            longitude,
-            unit
-          );
-          const forecastData = await weatherApi.getForecastByCoords(
-            latitude,
-            longitude,
-            unit
-          );
-
-          setCurrentWeather(weatherData);
-          setForecast(forecastData);
-          setUsingGeolocation(true);
-
-          // Update city for display purposes
-          if (weatherData.location.name) {
-            setCity(weatherData.location.name);
-            if (isClient) {
-              addToRecentSearches(weatherData.location.name);
-            }
-          }
+          await loadCoords(pos.coords.latitude, pos.coords.longitude);
         } catch (err) {
-          setError("Failed to fetch weather data. Please try again.");
-          console.error(err);
+          if ((err as Error)?.name !== 'AbortError') {
+            setError('Failed to fetch local forecast.');
+          }
         } finally {
-          setLoading(false);
+          if (!signal.aborted) {
+            setLoading(false);
+          }
         }
       },
-      async (error) => {
-        // Fallback to IP-based geolocation
-        console.log("Browser geolocation failed, trying IP-based fallback...");
-        try {
-          const ipResponse = await fetch("https://ipapi.co/json/");
-          const ipData = await ipResponse.json();
-
-          if (ipData.latitude && ipData.longitude) {
-            const weatherData = await weatherApi.getCurrentWeatherByCoords(
-              ipData.latitude,
-              ipData.longitude,
-              unit
-            );
-            const forecastData = await weatherApi.getForecastByCoords(
-              ipData.latitude,
-              ipData.longitude,
-              unit
-            );
-
-            setCurrentWeather(weatherData);
-            setForecast(forecastData);
-            setUsingGeolocation(true);
-
-            if (weatherData.location.name) {
-              setCity(weatherData.location.name);
-              if (isClient) {
-                addToRecentSearches(weatherData.location.name);
-              }
-            }
-            setLoading(false);
-            return;
-          }
-        } catch (ipError) {
-          console.error("IP geolocation fallback failed:", ipError);
-        }
-
-        // If IP fallback also fails, show error
-        let errorMessage = "Unable to get your location. ";
-        switch (error.code) {
-          case error.PERMISSION_DENIED:
-            errorMessage +=
-              "Please allow location access in your browser settings.";
-            break;
-          case error.POSITION_UNAVAILABLE:
-            errorMessage +=
-              "Location service unavailable. Please search for a city instead.";
-            break;
-          case error.TIMEOUT:
-            errorMessage += "Location request timed out. Please try again.";
-            break;
-          default:
-            errorMessage += "Please search for a city instead.";
-        }
-        setError(errorMessage);
-        setLoading(false);
-      }
+      async (geoError) => {
+        const msg =
+          geoError.code === geoError.PERMISSION_DENIED
+            ? 'Location access denied. Search for any city above.'
+            : 'Unable to determine your coordinates. Search for any city above.';
+        await fallbackToIpOrMessage(msg);
+      },
+      { timeout: 6000 }
     );
-  };
+  }, [nextSignal]);
 
-  /**
-   * Convert weather data to a different unit system
-   * @param data The weather data to convert
-   * @param fromUnit Source unit system ('metric' or 'imperial')
-   * @param toUnit Target unit system ('metric' or 'imperial')
-   * @returns Converted weather data
-   */
-  const convertWeatherData = (
-    data: WeatherData,
-    fromUnit: "metric" | "imperial",
-    toUnit: "metric" | "imperial"
-  ): WeatherData => {
-    // Create a deep copy of the data
-    const convertedData = JSON.parse(JSON.stringify(data));
-
-    // Convert temperature values
-    convertedData.current.temperature = convertTemperature(
-      convertedData.current.temperature,
-      fromUnit,
-      toUnit
-    );
-
-    convertedData.current.apparentTemperature = convertTemperature(
-      convertedData.current.apparentTemperature,
-      fromUnit,
-      toUnit
-    );
-
-    return convertedData;
-  };
-
-  /**
-   * Convert forecast data to a different unit system
-   * @param data The forecast data to convert
-   * @param fromUnit Source unit system ('metric' or 'imperial')
-   * @param toUnit Target unit system ('metric' or 'imperial')
-   * @returns Converted forecast data
-   */
-  const convertForecastData = (
-    data: ForecastData,
-    fromUnit: "metric" | "imperial",
-    toUnit: "metric" | "imperial"
-  ): ForecastData => {
-    // Create a deep copy of the data
-    const convertedData = JSON.parse(JSON.stringify(data));
-
-    // Convert temperature arrays
-    convertedData.daily.temperatureMax = convertedData.daily.temperatureMax.map(
-      (temp: number) => convertTemperature(temp, fromUnit, toUnit)
-    );
-
-    convertedData.daily.temperatureMin = convertedData.daily.temperatureMin.map(
-      (temp: number) => convertTemperature(temp, fromUnit, toUnit)
-    );
-
-    convertedData.daily.apparentTemperatureMax =
-      convertedData.daily.apparentTemperatureMax.map((temp: number) =>
-        convertTemperature(temp, fromUnit, toUnit)
-      );
-
-    convertedData.daily.apparentTemperatureMin =
-      convertedData.daily.apparentTemperatureMin.map((temp: number) =>
-        convertTemperature(temp, fromUnit, toUnit)
-      );
-
-    return convertedData;
-  };
-
-  // Toggle temperature unit
-  const toggleUnit = () => {
-    setUnit((prevUnit) => {
-      const newUnit = prevUnit === "metric" ? "imperial" : "metric";
-
-      // Convert existing data instead of refetching
-      if (currentWeather) {
-        const convertedWeather = convertWeatherData(
-          currentWeather,
-          prevUnit,
-          newUnit
-        );
-        setCurrentWeather(convertedWeather);
-      }
-
-      if (forecast) {
-        const convertedForecast = convertForecastData(
-          forecast,
-          prevUnit,
-          newUnit
-        );
-        setForecast(convertedForecast);
-      }
-
-      return newUnit;
-    });
-  };
-
-  // Helper function to fetch weather by coordinates and unit
-  const fetchWeatherByCoords = async (
-    lat: number,
-    lon: number,
-    unitSystem: "metric" | "imperial"
-  ) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const weatherData = await weatherApi.getCurrentWeatherByCoords(
-        lat,
-        lon,
-        unitSystem
-      );
-      const forecastData = await weatherApi.getForecastByCoords(
-        lat,
-        lon,
-        unitSystem
-      );
-
-      setCurrentWeather(weatherData);
-      setForecast(forecastData);
-    } catch (err) {
-      setError("Failed to fetch weather data. Please try again.");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Use geolocation on initial load - only on client side
   useEffect(() => {
-    if (isClient) {
-      getWeatherByGeolocation();
+    if (useWorstCase) {
+      return undefined;
     }
-  }, [isClient]);
+
+    const recent = loadRecentSearches();
+    const initialCity = recent[0] || DEFAULT_CITY;
+    const signal = nextSignal();
+
+    fetchWeatherByCity(initialCity, { signal })
+      .then((result) => {
+        setBundle(result);
+        setCity(result.location.name);
+        setUsingGeolocation(false);
+        setError(null);
+      })
+      .catch((err) => {
+        if ((err as Error)?.name !== 'AbortError') {
+          setBundle(createFallbackWeatherBundle(initialCity));
+        }
+      })
+      .finally(() => {
+        if (!signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [useWorstCase, nextSignal]);
+
+  const activeBundle = useWorstCase
+    ? WORST_CASE_PRESETS[worstIndex]?.bundle ?? WORST_CASE_PRESETS[0].bundle
+    : bundle;
 
   return (
-    <div className="max-w-4xl mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-6 text-center">Weather Dashboard</h1>
+    <div>
+      <section className="border-b border-[var(--border)] bg-[var(--surface)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-7 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-mono uppercase tracking-wider text-[var(--accent)] mb-1">
+                Meteorological Telemetry
+              </p>
+              <h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">
+                Weather Dashboard
+              </h1>
+              <p className="mt-1 text-sm sm:text-base text-[var(--ink-muted)]">
+                Live atmospheric conditions, 12-hour outlook, and 7-day forecast for any city.
+              </p>
+            </div>
 
-      <WeatherSearch
-        city={city}
-        onCityChange={setCity}
-        onSearch={fetchWeatherData}
-        onGeolocation={getWeatherByGeolocation}
-        onUnitToggle={toggleUnit}
-        unit={unit}
-      />
+            {import.meta.env.DEV && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <SlidersHorizontal
+                  className="w-4 h-4 text-[var(--ink-muted)]"
+                  aria-hidden="true"
+                />
+                <span className="text-xs font-mono text-[var(--ink-muted)]">QA dataset:</span>
+                <Link
+                  to={useWorstCase ? '/' : '/?data=worst'}
+                  className="inline-flex items-center px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--accent)] transition-colors"
+                >
+                  {useWorstCase ? 'Live API' : 'Worst-case'}
+                </Link>
+              </div>
+            )}
+          </div>
 
-      {loading && (
-        <div className="text-center py-10">
-          <p className="text-lg">Loading weather data...</p>
+          <WeatherSearch
+            city={useWorstCase ? activeBundle?.location.name ?? '' : city}
+            onCityChange={setCity}
+            onSearch={(query) => loadByCity(query, true)}
+            onSelectLocation={handleSelectLocation}
+            onGeolocation={handleGeolocation}
+            onUnitChange={setUnit}
+            unit={unit}
+            isLoading={!useWorstCase && loading}
+            validationError={validationError}
+            onClearValidation={() => setValidationError(null)}
+            recentVersion={recentVersion}
+            disabled={useWorstCase}
+          />
+
+          {useWorstCase && (
+            <div
+              role="group"
+              aria-label="Worst-case station presets"
+              className="flex flex-wrap items-center gap-2 pt-1"
+            >
+              <span className="text-xs font-mono text-[var(--ink-muted)]">Stress station:</span>
+              {WORST_CASE_PRESETS.map((preset, index) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => setWorstIndex(index)}
+                  aria-pressed={worstIndex === index}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                    worstIndex === index
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] border-[var(--accent)]'
+                      : 'bg-[var(--surface)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </section>
 
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-          <p>{error}</p>
-        </div>
-      )}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+        {!useWorstCase && activeBundle?.isFallback && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-sm text-[var(--ink)]"
+          >
+            <Info
+              className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <span>
+              Upstream Open-Meteo service unavailable — showing offline reference conditions.
+            </span>
+          </div>
+        )}
 
-      {currentWeather && !loading && (
-        <CurrentWeather weatherData={currentWeather} unit={unit} />
-      )}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-4 py-3 text-sm font-medium text-[var(--danger)]"
+          >
+            {error}
+          </div>
+        )}
 
-      {forecast && !loading && <Forecast forecast={forecast} unit={unit} />}
+        {!useWorstCase && loading && !activeBundle ? (
+          <WeatherSkeleton />
+        ) : activeBundle ? (
+          <>
+            <CurrentWeather
+              bundle={activeBundle}
+              unit={unit}
+              usingGeolocation={!useWorstCase && usingGeolocation}
+            />
+            <Forecast bundle={activeBundle} unit={unit} />
+          </>
+        ) : null}
+      </section>
     </div>
   );
 }
