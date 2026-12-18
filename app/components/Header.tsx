@@ -1,116 +1,120 @@
-import { useState } from "react";
-import { Link } from "react-router";
-import { ThemeMode } from "./ThemeMode";
+import { useEffect, useState } from 'react';
+import { Link, NavLink } from 'react-router';
+import { CloudSun, Menu, X } from 'lucide-react';
+import { ThemeMode } from './ThemeMode';
 
-/**
- * Header component with navigation and theme toggle
- */
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   return (
-    <header className="bg-white dark:bg-gray-800 shadow-md sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center py-4">
-          {/* Logo and site name */}
-          <div className="flex items-center">
-            <Link to="/" className="flex items-center group" aria-label="Home">
-              <svg 
-                className="w-8 h-8 text-blue-500 mr-2 transform transition-transform duration-300 group-hover:rotate-12" 
-                fill="currentColor" 
-                viewBox="0 0 20 20" 
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path 
-                  fillRule="evenodd" 
-                  d="M5.5 16a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.977A4.5 4.5 0 1113.5 16h-8z" 
-                  clipRule="evenodd" 
-                />
-              </svg>
-              <span className="text-xl font-bold text-gray-900 dark:text-white">WeatherBericht</span>
-            </Link>
-          </div>
-          
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex space-x-6">
-            <Link to="/" className="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition duration-150">
-              Home
-            </Link>
-            <Link to="/about" className="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition duration-150">
-              About
-            </Link>
-            {/* <Link to="/privacy" className="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition duration-150">
-              Privacy
-            </Link>
-            <Link to="/terms" className="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 transition duration-150">
-              Terms
-            </Link> */}
-          </nav>
-          
-          {/* Theme toggle and mobile menu button */}
-          <div className="flex items-center space-x-3">
-            <ThemeMode />
-            
-            {/* Mobile menu button */}
-            <button
-              type="button"
-              className="md:hidden rounded-md p-2 text-gray-600 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-menu"
-              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            >
-              {mobileMenuOpen ? (
-                <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              ) : (
-                <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
-      
-      {/* Mobile Menu */}
-      <div 
-        id="mobile-menu" 
-        className={`md:hidden ${mobileMenuOpen ? 'block' : 'hidden'} border-t border-gray-200 dark:border-gray-700`}
-        aria-hidden={!mobileMenuOpen}
-      >
-        <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-          <Link 
-            to="/" 
-            className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-            onClick={() => setMobileMenuOpen(false)}
+    <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <Link
+          to="/"
+          onClick={() => setMobileMenuOpen(false)}
+          className="inline-flex items-center gap-2.5 text-[var(--ink)] font-bold text-lg sm:text-xl shrink-0"
+        >
+          <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)]">
+            <CloudSun className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span>WeatherBericht</span>
+        </Link>
+
+        <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              `px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                isActive
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)]'
+              }`
+            }
           >
-            Home
-          </Link>
-          <Link 
-            to="/about" 
-            className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-            onClick={() => setMobileMenuOpen(false)}
+            Dashboard
+          </NavLink>
+          <NavLink
+            to="/about"
+            className={({ isActive }) =>
+              `px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                isActive
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)]'
+              }`
+            }
           >
             About
-          </Link>
-          {/* <Link 
-            to="/privacy" 
-            className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-            onClick={() => setMobileMenuOpen(false)}
+          </NavLink>
+        </nav>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeMode />
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-menu"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
           >
-            Privacy Policy
-          </Link>
-          <Link 
-            to="/terms" 
-            className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            Terms of Service
-          </Link> */}
+            {mobileMenuOpen ? (
+              <X className="w-5 h-5" aria-hidden="true" />
+            ) : (
+              <Menu className="w-5 h-5" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
+
+      {mobileMenuOpen && (
+        <div
+          id="mobile-nav-menu"
+          className="md:hidden border-t border-[var(--border)] bg-[var(--surface)] enter-surface"
+        >
+          <div className="max-w-6xl mx-auto px-4 py-3 flex flex-col gap-1">
+            <NavLink
+              to="/"
+              end
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `px-3 py-2.5 rounded-lg text-base font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'text-[var(--ink)] hover:bg-[var(--surface-subtle)]'
+                }`
+              }
+            >
+              Dashboard
+            </NavLink>
+            <NavLink
+              to="/about"
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `px-3 py-2.5 rounded-lg text-base font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'text-[var(--ink)] hover:bg-[var(--surface-subtle)]'
+                }`
+              }
+            >
+              About
+            </NavLink>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

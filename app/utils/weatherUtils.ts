@@ -1,169 +1,180 @@
-// Functions related to weather data formatting and conversion
+export type WeatherCategory =
+  | 'clear'
+  | 'partly-cloudy'
+  | 'cloudy'
+  | 'fog'
+  | 'drizzle'
+  | 'rain'
+  | 'snow'
+  | 'thunder';
 
-/**
- * Format temperature to show one decimal place
- * @param temp number - Temperature in Celsius or Fahrenheit
- * @returns number - Formatted temperature
- */
-export const formatTemp = (temp: number) => {
-  return Math.round(temp * 10) / 10;
-};
+export const TEMPERATURE_MIN_DISPLAY = -60;
 
-/**
- * Convert temperature from Celsius to Fahrenheit
- * @param celsius number - Temperature in Celsius
- * @returns number - Temperature in Fahrenheit
- */
-export const celsiusToFahrenheit = (celsius: number): number => {
-  return (celsius * 9/5) + 32;
-};
+export function celsiusToFahrenheit(celsius: number): number {
+  return (celsius * 9) / 5 + 32;
+}
 
-/**
- * Convert temperature from Fahrenheit to Celsius
- * @param fahrenheit number - Temperature in Fahrenheit
- * @returns number - Temperature in Celsius
- */
-export const fahrenheitToCelsius = (fahrenheit: number): number => {
-  return (fahrenheit - 32) * 5/9;
-};
+export function kmhToMph(kmh: number): number {
+  return kmh * 0.621371;
+}
 
-/**
- * Convert temperature based on unit system
- * @param temp number - Temperature to convert
- * @param fromUnit string - Current unit system ('metric' or 'imperial')
- * @param toUnit string - Target unit system ('metric' or 'imperial')
- * @returns number - Converted temperature
- */
-export const convertTemperature = (
-  temp: number,
-  fromUnit: 'metric' | 'imperial',
-  toUnit: 'metric' | 'imperial'
-): number => {
-  // If units are the same, no conversion needed
-  if (fromUnit === toUnit) return temp;
-  
-  // Convert from Celsius to Fahrenheit
-  if (fromUnit === 'metric' && toUnit === 'imperial') {
-    return celsiusToFahrenheit(temp);
+export function kmToMiles(km: number): number {
+  return km * 0.621371;
+}
+
+export function displayTempValue(
+  celsius: number,
+  unit: 'metric' | 'imperial'
+): number {
+  const value = unit === 'metric' ? celsius : celsiusToFahrenheit(celsius);
+  return Math.round(value * 10) / 10;
+}
+
+export function formatTemp(
+  celsius: number,
+  unit: 'metric' | 'imperial',
+  decimals: 0 | 1 = 1
+): string {
+  const raw = unit === 'metric' ? celsius : celsiusToFahrenheit(celsius);
+  const rounded =
+    decimals === 0 ? Math.round(raw) : Math.round(raw * 10) / 10;
+  return `${rounded.toFixed(decimals)}°${unit === 'metric' ? 'C' : 'F'}`;
+}
+
+export function formatTempShort(
+  celsius: number,
+  unit: 'metric' | 'imperial'
+): string {
+  const raw = unit === 'metric' ? celsius : celsiusToFahrenheit(celsius);
+  return `${Math.round(raw)}°`;
+}
+
+export function formatWindSpeed(
+  kmh: number,
+  unit: 'metric' | 'imperial'
+): string {
+  if (unit === 'metric') {
+    return `${Math.round(kmh * 10) / 10} km/h`;
   }
-  
-  // Convert from Fahrenheit to Celsius
-  return fahrenheitToCelsius(temp);
-};
+  return `${Math.round(kmhToMph(kmh) * 10) / 10} mph`;
+}
 
-/**
- * Format date from timestamp
- * @param timeStr string - Date string in ISO format
- * @param options object - Format options for date display
- * @returns string - Formatted date string
- */
-export const formatDate = (
-  timeStr: string,
-  options: Intl.DateTimeFormatOptions = {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
+export function formatVisibility(
+  km: number,
+  unit: 'metric' | 'imperial'
+): string {
+  if (unit === 'metric') {
+    return `${Math.round(km * 10) / 10} km`;
   }
-) => {
-  const date = new Date(timeStr);
-  return date.toLocaleDateString(undefined, options);
-};
+  return `${Math.round(kmToMiles(km) * 10) / 10} mi`;
+}
 
-/**
- * Format date with time from timestamp
- * @param timeStr string - Date string in ISO format
- * @returns string - Formatted date and time string
- */
-export const formatDateWithTime = (timeStr: string) => {
+const COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+
+export function formatCompassDirection(degrees: number): string {
+  const normalized = ((degrees % 360) + 360) % 360;
+  const index = Math.round(normalized / 45) % 8;
+  return COMPASS_POINTS[index];
+}
+
+export function formatObservationTime(timeStr: string): string {
   const date = new Date(timeStr);
-  return date.toLocaleDateString(undefined, {
+  if (Number.isNaN(date.getTime())) return timeStr;
+  return date.toLocaleString('en-US', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
-};
+}
 
-/**
- * Get weather icon URL for a given icon code
- * @param icon string - Weather icon code
- * @returns string - URL to the weather icon
- */
-export const getWeatherIconUrl = (icon: string) => {
-  return `https://openweathermap.org/img/wn/${icon}@2x.png`;
-};
+export function formatHourLabel(timeStr: string): string {
+  const match = /T(\d{2}:\d{2})/.exec(timeStr);
+  if (match) return match[1];
+  const date = new Date(timeStr);
+  if (Number.isNaN(date.getTime())) return timeStr;
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
 
-/**
- * Calculate the average temperature for the day
- * @param min number - Minimum temperature
- * @param max number - Maximum temperature
- * @returns number - Average temperature
- */
-export const calculateDailyAvgTemp = (min: number, max: number) => {
-  return (min + max) / 2;
-};
+export function formatDayLabel(dateStr: string, index: number): {
+  primary: string;
+  secondary: string;
+} {
+  const parts = dateStr.split('-').map(Number);
+  const date =
+    parts.length === 3
+      ? new Date(parts[0], parts[1] - 1, parts[2])
+      : new Date(dateStr);
 
-/**
- * Get weather information based on WMO Weather interpretation codes
- * @param code number - Weather code
- * @returns { description: string; icon: string } - Weather description and icon
- */
-export const getWeatherInfo = (code: number): { description: string; icon: string } => {
-  // WMO Weather interpretation codes (https://open-meteo.com/en/docs)
+  if (Number.isNaN(date.getTime())) {
+    return { primary: dateStr, secondary: '' };
+  }
+
+  const secondary = date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+
+  if (index === 0) {
+    return { primary: 'Today', secondary };
+  }
+  const primary = date.toLocaleDateString('en-US', { weekday: 'short' });
+  return { primary, secondary };
+}
+
+export function getWmoInfo(code: number): {
+  label: string;
+  category: WeatherCategory;
+} {
   switch (code) {
     case 0:
-      return { description: "Clear sky", icon: "01d" };
+      return { label: 'Clear sky', category: 'clear' };
     case 1:
-      return { description: "Mainly clear", icon: "01d" };
+      return { label: 'Mainly clear', category: 'clear' };
     case 2:
-      return { description: "Partly cloudy", icon: "02d" };
+      return { label: 'Partly cloudy', category: 'partly-cloudy' };
     case 3:
-      return { description: "Overcast", icon: "03d" };
+      return { label: 'Overcast', category: 'cloudy' };
     case 45:
     case 48:
-      return { description: "Fog", icon: "50d" };
+      return { label: 'Fog', category: 'fog' };
     case 51:
-      return { description: "Light drizzle", icon: "09d" };
     case 53:
-      return { description: "Moderate drizzle", icon: "09d" };
     case 55:
-      return { description: "Dense drizzle", icon: "09d" };
+      return { label: 'Drizzle', category: 'drizzle' };
     case 56:
     case 57:
-      return { description: "Freezing drizzle", icon: "09d" };
+      return { label: 'Freezing drizzle', category: 'drizzle' };
     case 61:
-      return { description: "Slight rain", icon: "10d" };
     case 63:
-      return { description: "Moderate rain", icon: "10d" };
     case 65:
-      return { description: "Heavy rain", icon: "10d" };
+      return { label: 'Rain', category: 'rain' };
     case 66:
     case 67:
-      return { description: "Freezing rain", icon: "13d" };
+      return { label: 'Freezing rain', category: 'rain' };
     case 71:
-      return { description: "Slight snow fall", icon: "13d" };
     case 73:
-      return { description: "Moderate snow fall", icon: "13d" };
     case 75:
-      return { description: "Heavy snow fall", icon: "13d" };
     case 77:
-      return { description: "Snow grains", icon: "13d" };
+      return { label: 'Snow', category: 'snow' };
     case 80:
-      return { description: "Slight rain showers", icon: "09d" };
     case 81:
-      return { description: "Moderate rain showers", icon: "09d" };
     case 82:
-      return { description: "Violent rain showers", icon: "09d" };
+      return { label: 'Rain showers', category: 'rain' };
     case 85:
     case 86:
-      return { description: "Snow showers", icon: "13d" };
+      return { label: 'Snow showers', category: 'snow' };
     case 95:
-      return { description: "Thunderstorm", icon: "11d" };
+      return { label: 'Thunderstorm', category: 'thunder' };
     case 96:
     case 99:
-      return { description: "Thunderstorm with hail", icon: "11d" };
+      return { label: 'Thunderstorm & hail', category: 'thunder' };
     default:
-      return { description: "Unknown", icon: "50d" };
+      return { label: 'Variable sky', category: 'cloudy' };
   }
-};
+}
