@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Info, SlidersHorizontal } from 'lucide-react';
+import { CloudSun, Info } from 'lucide-react';
 import { CurrentWeather } from '../components/CurrentWeather';
+import { Footer } from '../components/Footer';
 import { Forecast } from '../components/Forecast';
+import { ThemeMode } from '../components/ThemeMode';
 import { WeatherSearch } from '../components/WeatherSearch';
 import {
   fetchIpLocation,
@@ -13,40 +15,23 @@ import {
 } from '../services/weatherApi';
 import { createFallbackWeatherBundle } from '../utils/fallbackWeather';
 import { addToRecentSearches, loadRecentSearches } from '../utils/localStorageService';
+import { getWeatherMood, type WeatherMood } from '../utils/weatherUtils';
 import { WORST_CASE_PRESETS } from '../utils/worstCaseFixture';
 
 function WeatherSkeleton() {
   return (
-    <div aria-hidden="true" className="space-y-6 animate-pulse">
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 space-y-6">
-        <div className="flex justify-between gap-4 border-b border-[var(--border)] pb-5">
-          <div className="space-y-2">
-            <div className="h-5 w-32 rounded bg-[var(--surface-subtle)]" />
-            <div className="h-8 w-52 rounded bg-[var(--surface-subtle)]" />
-            <div className="h-4 w-36 rounded bg-[var(--surface-subtle)]" />
-          </div>
-          <div className="h-4 w-36 rounded bg-[var(--surface-subtle)]" />
+    <div aria-hidden="true" className="space-y-6 sm:space-y-8 animate-pulse">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="space-y-3">
+          <div className="h-9 w-48 rounded-lg bg-[var(--glass-bg)]" />
+          <div className="h-4 w-56 rounded bg-[var(--glass-bg)]" />
+          <div className="h-24 w-44 rounded-lg bg-[var(--glass-bg)] mt-2" />
         </div>
-        <div className="flex items-center gap-4">
-          <div className="w-20 h-20 rounded-lg bg-[var(--surface-subtle)]" />
-          <div className="space-y-2">
-            <div className="h-10 w-36 rounded bg-[var(--surface-subtle)]" />
-            <div className="h-5 w-28 rounded bg-[var(--surface-subtle)]" />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[var(--border)]">
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="h-24 rounded-lg bg-[var(--surface-subtle)]" />
-          ))}
-        </div>
+        <div className="h-12 w-40 rounded-lg bg-[var(--glass-bg)]" />
       </div>
-
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 space-y-3">
-        <div className="h-6 w-36 rounded bg-[var(--surface-subtle)] mb-4" />
-        {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="h-11 rounded bg-[var(--surface-subtle)]" />
-        ))}
-      </div>
+      <div className="glass-panel rounded-lg h-20" />
+      <div className="glass-panel rounded-lg h-64" />
+      <div className="glass-panel rounded-lg h-72" />
     </div>
   );
 }
@@ -256,90 +241,110 @@ export function WeatherDashboard() {
     ? WORST_CASE_PRESETS[worstIndex]?.bundle ?? WORST_CASE_PRESETS[0].bundle
     : bundle;
 
-  return (
-    <div>
-      <section className="border-b border-[var(--border)] bg-[var(--surface)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-7 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-mono uppercase tracking-wider text-[var(--accent)] mb-1">
-                Meteorological Telemetry
-              </p>
-              <h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">
-                Weather Dashboard
-              </h1>
-              <p className="mt-1 text-sm sm:text-base text-[var(--ink-muted)]">
-                Live atmospheric conditions, 12-hour outlook, and 7-day forecast for any city.
-              </p>
-            </div>
+  const mood: WeatherMood = activeBundle
+    ? getWeatherMood(activeBundle.current.weatherCode, activeBundle.current.isDay, {
+        time: activeBundle.current.time,
+        sunrise: activeBundle.daily[0]?.sunrise,
+        sunset: activeBundle.daily[0]?.sunset,
+      })
+    : 'clear-day';
 
-            {import.meta.env.DEV && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <SlidersHorizontal
-                  className="w-4 h-4 text-[var(--ink-muted)]"
-                  aria-hidden="true"
-                />
-                <span className="text-xs font-mono text-[var(--ink-muted)]">QA dataset:</span>
-                <Link
-                  to={useWorstCase ? '/' : '/?data=worst'}
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--accent)] transition-colors"
-                >
-                  {useWorstCase ? 'Live API' : 'Worst-case'}
-                </Link>
-              </div>
-            )}
+  return (
+    <div data-weather-mood={mood} className="min-h-dvh w-full flex flex-col">
+      <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 font-display font-semibold text-lg text-[var(--canvas-ink)] hover:opacity-80 transition-opacity shrink-0"
+          >
+            <CloudSun className="w-5 h-5 text-[var(--curve-stroke)] shrink-0" aria-hidden="true" />
+            <span>WeatherBericht</span>
+          </Link>
+
+          <div className="order-last sm:order-2 basis-full sm:basis-auto sm:flex-1 min-w-0 sm:max-w-lg sm:mx-auto">
+            <WeatherSearch
+              city={useWorstCase ? activeBundle?.location.name ?? '' : city}
+              onCityChange={setCity}
+              onSearch={(query) => loadByCity(query, true)}
+              onSelectLocation={handleSelectLocation}
+              onGeolocation={handleGeolocation}
+              isLoading={!useWorstCase && loading}
+              validationError={validationError}
+              onClearValidation={() => setValidationError(null)}
+              recentVersion={recentVersion}
+              disabled={useWorstCase}
+            />
           </div>
 
-          <WeatherSearch
-            city={useWorstCase ? activeBundle?.location.name ?? '' : city}
-            onCityChange={setCity}
-            onSearch={(query) => loadByCity(query, true)}
-            onSelectLocation={handleSelectLocation}
-            onGeolocation={handleGeolocation}
-            onUnitChange={setUnit}
-            unit={unit}
-            isLoading={!useWorstCase && loading}
-            validationError={validationError}
-            onClearValidation={() => setValidationError(null)}
-            recentVersion={recentVersion}
-            disabled={useWorstCase}
-          />
-
-          {useWorstCase && (
+          <div className="sm:order-3 flex items-center gap-2 shrink-0">
             <div
               role="group"
-              aria-label="Worst-case station presets"
-              className="flex flex-wrap items-center gap-2 pt-1"
+              aria-label="Temperature unit"
+              className="glass-panel inline-flex items-center rounded-full p-0.5 shrink-0"
             >
-              <span className="text-xs font-mono text-[var(--ink-muted)]">Stress station:</span>
-              {WORST_CASE_PRESETS.map((preset, index) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setWorstIndex(index)}
-                  aria-pressed={worstIndex === index}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                    worstIndex === index
-                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] border-[var(--accent)]'
-                      : 'bg-[var(--surface)] text-[var(--ink-muted)] border-[var(--border)] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => setUnit('metric')}
+                aria-pressed={unit === 'metric'}
+                className={`min-w-[2.5rem] min-h-[2.125rem] px-2.5 rounded-full text-sm font-semibold tabular-nums transition-colors cursor-pointer ${
+                  unit === 'metric'
+                    ? 'bg-[var(--glass-active)] text-[var(--canvas-ink)] shadow-xs'
+                    : 'text-[var(--canvas-muted)] hover:text-[var(--canvas-ink)]'
+                }`}
+              >
+                °C
+              </button>
+              <button
+                type="button"
+                onClick={() => setUnit('imperial')}
+                aria-pressed={unit === 'imperial'}
+                className={`min-w-[2.5rem] min-h-[2.125rem] px-2.5 rounded-full text-sm font-semibold tabular-nums transition-colors cursor-pointer ${
+                  unit === 'imperial'
+                    ? 'bg-[var(--glass-active)] text-[var(--canvas-ink)] shadow-xs'
+                    : 'text-[var(--canvas-muted)] hover:text-[var(--canvas-ink)]'
+                }`}
+              >
+                °F
+              </button>
             </div>
-          )}
-        </div>
-      </section>
 
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+            <ThemeMode variant="glass" />
+          </div>
+        </div>
+
+        {useWorstCase && (
+          <div
+            role="group"
+            aria-label="Worst-case station presets"
+            className="flex flex-wrap items-center gap-2 pt-3"
+          >
+            {WORST_CASE_PRESETS.map((preset, index) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => setWorstIndex(index)}
+                aria-pressed={worstIndex === index}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  worstIndex === index
+                    ? 'bg-[var(--curve-stroke)] text-[var(--canvas-accent-ink)]'
+                    : 'glass-panel text-[var(--canvas-ink)] hover:bg-[var(--glass-active)]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-12 space-y-6 sm:space-y-8 flex-1">
         {!useWorstCase && activeBundle?.isFallback && (
           <div
             role="status"
-            className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3 text-sm text-[var(--ink)]"
+            className="glass-panel flex items-start gap-2.5 rounded-lg px-4 py-3 text-sm text-[var(--canvas-ink)]"
           >
             <Info
-              className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5"
+              className="w-4 h-4 text-[var(--curve-stroke)] shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <span>
@@ -351,7 +356,7 @@ export function WeatherDashboard() {
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-4 py-3 text-sm font-medium text-[var(--danger)]"
+            className="rounded-lg border border-[var(--canvas-danger)]/40 bg-[var(--danger-soft)] px-4 py-3 text-sm font-medium text-[var(--canvas-danger)]"
           >
             {error}
           </div>
@@ -369,7 +374,15 @@ export function WeatherDashboard() {
             <Forecast bundle={activeBundle} unit={unit} />
           </>
         ) : null}
-      </section>
+      </div>
+
+      <Footer
+        atmospheric
+        devQaHref={import.meta.env.DEV ? (useWorstCase ? '/' : '/?data=worst') : undefined}
+        devQaLabel={
+          import.meta.env.DEV ? (useWorstCase ? 'Live API' : 'Worst-case') : undefined
+        }
+      />
     </div>
   );
 }

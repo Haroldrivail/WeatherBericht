@@ -8,6 +8,55 @@ export type WeatherCategory =
   | 'snow'
   | 'thunder';
 
+export type WeatherMood = 'clear-day' | 'overcast' | 'rain' | 'dusk' | 'night';
+
+function parseClockMinutes(timeStr?: string): number | null {
+  if (!timeStr) return null;
+  const match = /T(\d{2}):(\d{2})/.exec(timeStr);
+  if (match) {
+    return Number(match[1]) * 60 + Number(match[2]);
+  }
+  const date = new Date(timeStr);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.getHours() * 60 + date.getMinutes();
+}
+
+export function getWeatherMood(
+  code: number,
+  isDay: boolean,
+  options?: { time?: string; sunrise?: string; sunset?: string }
+): WeatherMood {
+  const nowMin = parseClockMinutes(options?.time);
+  const sunriseMin = parseClockMinutes(options?.sunrise);
+  const sunsetMin = parseClockMinutes(options?.sunset);
+
+  const isTwilight =
+    nowMin !== null &&
+    ((sunsetMin !== null && Math.abs(nowMin - sunsetMin) <= 65) ||
+      (sunriseMin !== null && Math.abs(nowMin - sunriseMin) <= 50));
+
+  const isPrecipitation =
+    (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99);
+
+  if (isPrecipitation) {
+    return isDay ? 'rain' : 'night';
+  }
+
+  if (isTwilight) {
+    return 'dusk';
+  }
+
+  if (!isDay) {
+    return 'night';
+  }
+
+  if (code === 0 || code === 1 || code === 2) {
+    return 'clear-day';
+  }
+
+  return 'overcast';
+}
+
 export const TEMPERATURE_MIN_DISPLAY = -60;
 
 export function celsiusToFahrenheit(celsius: number): number {

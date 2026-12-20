@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   Clock,
   Loader2,
   LocateFixed,
@@ -17,8 +18,6 @@ interface WeatherSearchProps {
   onSearch: (city: string) => void;
   onSelectLocation: (location: GeoLocation) => void;
   onGeolocation: () => void;
-  onUnitChange: (unit: 'metric' | 'imperial') => void;
-  unit: 'metric' | 'imperial';
   isLoading: boolean;
   validationError: string | null;
   onClearValidation: () => void;
@@ -32,8 +31,6 @@ export function WeatherSearch({
   onSearch,
   onSelectLocation,
   onGeolocation,
-  onUnitChange,
-  unit,
   isLoading,
   validationError,
   onClearValidation,
@@ -53,7 +50,7 @@ export function WeatherSearch({
 
   useEffect(() => {
     const trimmed = city.trim();
-    if (trimmed.length < 2 || !dropdownOpen) {
+    if (trimmed.length < 2 || !dropdownOpen || disabled) {
       setSuggestions([]);
       return undefined;
     }
@@ -74,7 +71,7 @@ export function WeatherSearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [city, dropdownOpen]);
+  }, [city, dropdownOpen, disabled]);
 
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
@@ -86,9 +83,14 @@ export function WeatherSearch({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  const showSuggestions = dropdownOpen && suggestions.length > 0 && city.trim().length >= 2;
+  const showSuggestions =
+    !disabled && dropdownOpen && suggestions.length > 0 && city.trim().length >= 2;
   const showRecents =
-    dropdownOpen && !showSuggestions && recentSearches.length > 0 && city.trim().length < 2;
+    !disabled &&
+    dropdownOpen &&
+    !showSuggestions &&
+    recentSearches.length > 0 &&
+    city.trim().length < 2;
   const totalOptions = showSuggestions
     ? suggestions.length
     : showRecents
@@ -136,219 +138,181 @@ export function WeatherSearch({
   };
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-col lg:flex-row lg:items-center gap-2.5" ref={containerRef}>
-        <form
-          role="search"
-          aria-label="Search city weather"
-          onSubmit={handleSubmit}
-          noValidate
-          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 min-w-0"
-        >
-          <div className="relative flex-1 min-w-0">
-            <label htmlFor="weather-city-input" className="sr-only">
-              City name
-            </label>
-            <Search
-              className="w-4 h-4 text-[var(--ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              ref={inputRef}
-              id="weather-city-input"
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              role="combobox"
-              aria-expanded={showSuggestions || showRecents}
-              aria-controls="city-search-listbox"
-              aria-autocomplete="list"
-              value={city}
-              onChange={(e) => {
-                onCityChange(e.target.value);
-                if (validationError) onClearValidation();
-                setDropdownOpen(true);
-              }}
-              onFocus={() => setDropdownOpen(true)}
-              onKeyDown={handleKeyDown}
-              disabled={disabled}
-              placeholder="Search city (e.g., Berlin, Douala)…"
-              className="w-full min-h-[2.75rem] pl-10 pr-10 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 disabled:opacity-60"
-            />
-            {city && !disabled && (
-              <button
-                type="button"
-                onClick={() => {
-                  onCityChange('');
-                  onClearValidation();
-                  setSuggestions([]);
-                  inputRef.current?.focus();
-                }}
-                aria-label="Clear city input"
-                className="inline-flex items-center justify-center w-8 h-8 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)] absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            )}
+    <div className="relative flex-1 min-w-0" ref={containerRef}>
+      <form
+        role="search"
+        aria-label="Search city weather"
+        onSubmit={handleSubmit}
+        noValidate
+        className="glass-panel flex items-center gap-1 rounded-full pl-3.5 pr-1.5 min-h-[2.75rem] transition-shadow focus-within:ring-2 focus-within:ring-[var(--curve-stroke)] focus-within:ring-offset-1 focus-within:ring-offset-transparent"
+      >
+        <label htmlFor="weather-city-input" className="sr-only">
+          City name
+        </label>
+        <Search
+          className="w-4 h-4 text-[var(--canvas-muted)] shrink-0 pointer-events-none"
+          aria-hidden="true"
+        />
+        <input
+          ref={inputRef}
+          id="weather-city-input"
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          role="combobox"
+          aria-expanded={showSuggestions || showRecents}
+          aria-controls="city-search-listbox"
+          aria-autocomplete="list"
+          value={city}
+          onChange={(e) => {
+            onCityChange(e.target.value);
+            if (validationError) onClearValidation();
+            setDropdownOpen(true);
+          }}
+          onFocus={() => setDropdownOpen(true)}
+          onKeyDown={handleKeyDown}
+          disabled={disabled}
+          placeholder="Search city…"
+          className="w-full min-w-0 bg-transparent px-2 py-2 text-sm sm:text-[0.9375rem] text-[var(--canvas-ink)] placeholder:text-[var(--canvas-muted)] focus:outline-none disabled:opacity-70"
+        />
 
-            {(showSuggestions || showRecents) && (
-              <div
-                id="city-search-listbox"
-                role="listbox"
-                aria-label={showSuggestions ? 'Matching cities' : 'Recent searches'}
-                className="absolute z-40 left-0 right-0 mt-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-elevated)] overflow-hidden"
-              >
-                {showSuggestions ? (
-                  <ul className="divide-y divide-[var(--border)] max-h-64 overflow-y-auto">
-                    {suggestions.map((loc, idx) => (
-                      <li key={loc.id}>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={activeIndex === idx}
-                          onClick={() => {
-                            setDropdownOpen(false);
-                            onSelectLocation(loc);
-                          }}
-                          className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm transition-colors cursor-pointer ${
-                            activeIndex === idx
-                              ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                              : 'text-[var(--ink)] hover:bg-[var(--surface-subtle)]'
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-2 min-w-0">
-                            <MapPin
-                              className="w-4 h-4 text-[var(--accent)] shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="font-semibold truncate">{loc.name}</span>
-                          </span>
-                          <span className="text-xs text-[var(--ink-muted)] truncate">
-                            {[loc.admin1, loc.country].filter(Boolean).join(', ')}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div>
-                    <div className="px-3.5 py-2 border-b border-[var(--border)] bg-[var(--surface-subtle)] flex items-center justify-between text-xs">
-                      <span className="font-mono uppercase tracking-wider text-[var(--ink-muted)]">
-                        Recent Searches
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleClearRecents}
-                        className="font-semibold text-[var(--danger)] hover:underline cursor-pointer"
-                      >
-                        Clear all
-                      </button>
-                    </div>
-                    <ul className="divide-y divide-[var(--border)]">
-                      {recentSearches.map((item, idx) => (
-                        <li key={item}>
-                          <button
-                            type="button"
-                            role="option"
-                            aria-selected={activeIndex === idx}
-                            onClick={() => {
-                              setDropdownOpen(false);
-                              onCityChange(item);
-                              onSearch(item);
-                            }}
-                            className={`w-full text-left px-3.5 py-2.5 flex items-center gap-2 text-sm transition-colors cursor-pointer ${
-                              activeIndex === idx
-                                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                                : 'text-[var(--ink)] hover:bg-[var(--surface-subtle)]'
-                            }`}
-                          >
-                            <Clock
-                              className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{item}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading || disabled}
-            className="inline-flex items-center justify-center gap-2 min-w-[7rem] min-h-[2.75rem] px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-semibold hover:bg-[var(--accent-hover)] disabled:opacity-70 transition-colors cursor-pointer active:scale-[0.98] shrink-0"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                <span>Searching</span>
-              </>
-            ) : (
-              <span>Search</span>
-            )}
-          </button>
-        </form>
-
-        <div className="flex items-center gap-2 shrink-0">
+        {city && !disabled && (
           <button
             type="button"
-            onClick={onGeolocation}
-            disabled={isLoading || disabled}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-w-[8.25rem] min-h-[2.75rem] px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-60 transition-colors cursor-pointer active:scale-[0.98]"
+            onClick={() => {
+              onCityChange('');
+              onClearValidation();
+              setSuggestions([]);
+              inputRef.current?.focus();
+            }}
+            aria-label="Clear city input"
+            title="Clear"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[var(--canvas-muted)] hover:text-[var(--canvas-ink)] hover:bg-[var(--glass-active)] transition-colors cursor-pointer shrink-0"
           >
-            <LocateFixed className="w-4 h-4" aria-hidden="true" />
-            <span>My Location</span>
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-
-          <div
-            role="group"
-            aria-label="Temperature unit"
-            className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 shrink-0"
-          >
-            <button
-              type="button"
-              onClick={() => onUnitChange('metric')}
-              aria-pressed={unit === 'metric'}
-              className={`min-w-[2.75rem] min-h-[2.375rem] px-2.5 rounded-md font-mono text-sm font-semibold transition-colors cursor-pointer ${
-                unit === 'metric'
-                  ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              °C
-            </button>
-            <button
-              type="button"
-              onClick={() => onUnitChange('imperial')}
-              aria-pressed={unit === 'imperial'}
-              className={`min-w-[2.75rem] min-h-[2.375rem] px-2.5 rounded-md font-mono text-sm font-semibold transition-colors cursor-pointer ${
-                unit === 'imperial'
-                  ? 'bg-[var(--surface)] text-[var(--accent)] shadow-xs'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              °F
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Reserved fixed height slot guarantees 0px vertical layout shift on input validation errors */}
-      <div className="min-h-[1.5rem] flex items-center" aria-live="polite">
-        {validationError && (
-          <p
-            role="alert"
-            className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[var(--danger)]"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{validationError}</span>
-          </p>
         )}
-      </div>
+
+        <button
+          type="button"
+          onClick={onGeolocation}
+          disabled={isLoading || disabled}
+          aria-label="Use my location"
+          title="Use my location"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[var(--canvas-muted)] hover:text-[var(--canvas-ink)] hover:bg-[var(--glass-active)] disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+        >
+          <LocateFixed className="w-4 h-4" aria-hidden="true" />
+        </button>
+
+        <button
+          type="submit"
+          disabled={isLoading || disabled}
+          aria-label="Search weather"
+          title="Search"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[var(--curve-stroke)] text-[var(--canvas-accent-ink)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer shrink-0 active:scale-[0.95]"
+        >
+          {isLoading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          )}
+        </button>
+      </form>
+
+      {(showSuggestions || showRecents) && (
+        <div
+          id="city-search-listbox"
+          role="listbox"
+          aria-label={showSuggestions ? 'Matching cities' : 'Recent searches'}
+          className="glass-popover absolute z-40 left-0 right-0 mt-2 rounded-lg overflow-hidden"
+        >
+          {showSuggestions ? (
+            <ul className="divide-y divide-[var(--glass-hairline)] max-h-64 overflow-y-auto">
+              {suggestions.map((loc, idx) => (
+                <li key={loc.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={activeIndex === idx}
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      onSelectLocation(loc);
+                    }}
+                    className={`w-full text-left px-4 py-2.5 flex items-center justify-between gap-2 text-sm transition-colors cursor-pointer ${
+                      activeIndex === idx
+                        ? 'bg-[var(--glass-active)] text-[var(--curve-stroke)]'
+                        : 'text-[var(--canvas-ink)] hover:bg-[var(--glass-active)]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <MapPin
+                        className="w-4 h-4 text-[var(--curve-stroke)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="font-semibold truncate">{loc.name}</span>
+                    </span>
+                    <span className="text-xs text-[var(--canvas-muted)] truncate">
+                      {[loc.admin1, loc.country].filter(Boolean).join(', ')}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div>
+              <div className="px-4 py-2 border-b border-[var(--glass-hairline)] flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--canvas-muted)]">
+                  Recent searches
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearRecents}
+                  className="font-semibold text-[var(--canvas-danger)] hover:underline cursor-pointer"
+                >
+                  Clear all
+                </button>
+              </div>
+              <ul className="divide-y divide-[var(--glass-hairline)]">
+                {recentSearches.map((item, idx) => (
+                  <li key={item}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={activeIndex === idx}
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        onCityChange(item);
+                        onSearch(item);
+                      }}
+                      className={`w-full text-left px-4 py-2.5 flex items-center gap-2 text-sm transition-colors cursor-pointer ${
+                        activeIndex === idx
+                          ? 'bg-[var(--glass-active)] text-[var(--curve-stroke)]'
+                          : 'text-[var(--canvas-ink)] hover:bg-[var(--glass-active)]'
+                      }`}
+                    >
+                      <Clock
+                        className="w-3.5 h-3.5 text-[var(--canvas-muted)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{item}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {validationError && (
+        <p
+          role="alert"
+          className="absolute left-3 top-full mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--canvas-danger)] bg-[var(--danger-soft)] px-2.5 py-1 rounded-full border border-[var(--canvas-danger)]/30 z-30"
+        >
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{validationError}</span>
+        </p>
+      )}
     </div>
   );
 }

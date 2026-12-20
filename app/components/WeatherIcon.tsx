@@ -43,7 +43,7 @@ export function WeatherIcon({ code, isDay = true, className = 'w-6 h-6' }: Weath
     case 'rain':
       return <CloudRain className={`${className} text-[var(--accent)]`} aria-hidden="true" />;
     case 'snow':
-      return <CloudSnow className={`${className} text-[var(--accent)]`} aria-hidden="true" />;
+      return <CloudSnow className={`${className} text-[var(--ink)]`} aria-hidden="true" />;
     case 'thunder':
       return <CloudLightning className={`${className} text-[var(--danger)]`} aria-hidden="true" />;
     default:
