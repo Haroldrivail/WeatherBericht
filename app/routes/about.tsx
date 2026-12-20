@@ -4,7 +4,7 @@ import type { Route } from './+types/about';
 export function meta(_args: Route.MetaArgs) {
   return [
     { title: 'About | WeatherBericht' },
-    { name: 'description', content: 'Overview of the WeatherBericht meteorological dashboard.' },
+    { name: 'description', content: 'Overview of the WeatherBericht weather dashboard.' },
   ];
 }
 
@@ -21,33 +21,30 @@ const STACK_ITEMS = [
 
 export default function About() {
   return (
-    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8 enter-surface">
-      <header className="border-b border-[var(--border)] pb-5">
-        <p className="text-xs font-mono uppercase tracking-wider text-[var(--accent)] mb-1">
-          Documentation
-        </p>
-        <h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">
+    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-8 enter-surface">
+      <header className="border-b border-[var(--border)] pb-6">
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--ink)]">
           About WeatherBericht
         </h1>
         <p className="mt-2 text-sm sm:text-base text-[var(--ink-muted)]">
           Combining English &ldquo;Weather&rdquo; with German &ldquo;Bericht&rdquo; (report) for
-          direct, readable atmospheric telemetry.
+          direct, atmospheric weather reading.
         </p>
       </header>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-bold text-[var(--ink)]">Capabilities</h2>
+        <h2 className="font-display text-xl font-semibold text-[var(--ink)]">Capabilities</h2>
         <ul className="list-disc pl-5 space-y-1.5 text-sm sm:text-base text-[var(--ink-muted)]">
-          <li>Real-time conditions: temperature, feels-like, humidity, wind direction, pressure, visibility, and UV index</li>
-          <li>12-hour forecast strip and 7-day temperature range visualization</li>
-          <li>Interactive city autocomplete powered by Open-Meteo Geocoding with local search history</li>
-          <li>Browser geolocation with HTTPS IP fallback and offline reference weather mode</li>
+          <li>Real-time conditions: temperature, feels-like, humidity, wind direction, UV index, visibility, and cloud cover</li>
+          <li>Continuous 12-hour temperature curve with precipitation ticks and 7-day thermal range bars</li>
+          <li>Condition-driven atmospheric skies across clear, overcast, rain, dusk, and night states</li>
+          <li>City autocomplete powered by Open-Meteo Geocoding with local search history and geolocation fallback</li>
           <li>Instant client-side °C / °F and wind/visibility unit conversion without extra API calls</li>
         </ul>
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-[var(--ink)]">Technology Stack</h2>
+        <h2 className="font-display text-xl font-semibold text-[var(--ink)]">Technology Stack</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {STACK_ITEMS.map(({ name, Icon }) => (
             <div
@@ -64,7 +61,7 @@ export default function About() {
       </section>
 
       <section className="space-y-3 border-t border-[var(--border)] pt-6">
-        <h2 className="text-xl font-bold text-[var(--ink)]">Data Source</h2>
+        <h2 className="font-display text-xl font-semibold text-[var(--ink)]">Data Source</h2>
         <p className="text-sm sm:text-base text-[var(--ink-muted)]">
           Forecasts and geocoding coordinates are served by the public Open-Meteo API with no API
           key required.
@@ -73,7 +70,7 @@ export default function About() {
           href="https://open-meteo.com/"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-semibold hover:bg-[var(--accent-hover)] transition-colors"
+          className="inline-flex items-center px-5 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-sm font-semibold hover:bg-[var(--accent-hover)] transition-colors"
         >
           Visit Open-Meteo &rarr;
         </a>
